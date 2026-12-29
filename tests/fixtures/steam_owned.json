@@ -1,0 +1,19 @@
+{
+  "response": {
+    "game_count": 2,
+    "games": [
+      {
+        "appid": 570,
+        "name": "Dota 2",
+        "playtime_forever": 125,
+        "playtime_2weeks": 20,
+        "rtime_last_played": 1700000000
+      },
+      {
+        "appid": 730,
+        "name": "Counter-Strike 2",
+        "playtime_forever": 0
+      }
+    ]
+  }
+}
