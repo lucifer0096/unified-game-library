@@ -9,6 +9,10 @@ description = "Unified game library across Steam, Epic, GOG, EA, Legacy Games an
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+ugl-import-csv = "ugl.import_csv:main"
+ugl-import-steam = "ugl.import_steam:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 app = ["streamlit>=1.30", "pandas>=2.0"]
