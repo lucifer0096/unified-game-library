@@ -38,3 +38,11 @@ Early build. Demo data only in this repo; real library data, account IDs and API
 ## Privacy
 
 No store passwords, no credential scraping, no personal library data in the repo. Official APIs and user exports only.
+
+## Ratings and attribution (v1)
+
+Ratings are cached locally (`ratings_cache` table) and no live API calls are made on dashboard load. The default v1 workflow uses cached/local rating records you provide.
+
+If you enable a live metadata/rating source later, confirm its API terms, key requirements, and attribution rules before use. Common candidates to evaluate (coverage/terms vary): Steam review score, Metacritic, OpenCritic, IGDB, RAWG. Do not store API keys in the repo; use environment variables.
+
+Composite rating is normalised to 0-100 and always shown with source names and source count. A single-source (low-confidence) rating is visible so it cannot silently outrank a broadly reviewed title.
