@@ -46,3 +46,20 @@ Ratings are cached locally (`ratings_cache` table) and no live API calls are mad
 If you enable a live metadata/rating source later, confirm its API terms, key requirements, and attribution rules before use. Common candidates to evaluate (coverage/terms vary): Steam review score, Metacritic, OpenCritic, IGDB, RAWG. Do not store API keys in the repo; use environment variables.
 
 Composite rating is normalised to 0-100 and always shown with source names and source count. A single-source (low-confidence) rating is visible so it cannot silently outrank a broadly reviewed title.
+
+## Dashboard (v1)
+
+Demo mode is the default (`data/demo_library.csv`). Real data loads only from local gitignored paths (`data/private/library.db` or `UGL_DB_PATH`). No network calls.
+
+Run:
+
+```bash
+pip install streamlit
+PYTHONPATH=src streamlit run app.py
+```
+
+Screenshots (demo mode):
+
+![Dashboard desktop](docs/assets/ugl-home.png)
+
+![Dashboard mobile](docs/assets/ugl-home-mobile.png)
