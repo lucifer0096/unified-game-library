@@ -55,6 +55,25 @@ If you enable a live metadata/rating source later, confirm its API terms, key re
 
 Composite rating is normalised to 0-100 and always shown with source names and source count. A single-source (low-confidence) rating is visible so it cannot silently outrank a broadly reviewed title.
 
+## Importer CLIs
+
+Install the package once (into your project virtual environment), then use the console scripts or `python -m`. Both forms are identical:
+
+```bash
+python -m pip install -e .
+ugl-import-csv --csv data/demo_library.csv --db data/private/library.db
+ugl-import-steam --db data/private/library.db   # API key read from env var, never from the repo
+```
+
+Without installing, prefix with `PYTHONPATH=src`:
+
+```bash
+PYTHONPATH=src python -m ugl.import_csv --csv data/demo_library.csv --db data/private/library.db
+PYTHONPATH=src python -m ugl.import_steam --help
+```
+
+> Use the Python from your activated virtual environment. Bare `python` / `streamlit` only work when that environment is activated; on a fresh shell they may not exist or may resolve to a broken user install.
+
 ## Dashboard (v1)
 
 Demo mode is the default (`data/demo_library.csv`). Real data loads only from local gitignored paths (`data/private/library.db` or `UGL_DB_PATH`). No network calls.
@@ -62,7 +81,7 @@ Demo mode is the default (`data/demo_library.csv`). Real data loads only from lo
 Run:
 
 ```bash
-pip install streamlit
+python -m pip install -e ".[app]"
 PYTHONPATH=src streamlit run app.py
 ```
 
