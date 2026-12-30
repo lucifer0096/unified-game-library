@@ -1,10 +1,10 @@
 # Unified Game Library
 
-One deduplicated library across Steam, Epic Games Store, GOG, EA, Legacy Games and Amazon Luna — with Prime Gaming claims tracked by where they actually redeemed.
+One deduplicated library across Steam, Epic Games Store and GOG (the big three), with date added and provenance per copy, playtime analytics, best games owned by cached ratings, and a backlog picker. Prime Gaming claims are tracked by where they actually redeemed; Luna and Legacy Games are deferred, and EA is manual only.
 
 ## Why
 
-Games end up scattered: bought on Steam, claimed free on Epic, redeemed from Prime Gaming onto GOG, sitting in Legacy Games, or available through Luna. This project brings them into one place to answer:
+Games end up scattered: bought on Steam, claimed free on Epic, redeemed from Prime Gaming onto GOG. This project brings them into one place to answer:
 
 - What do I own, and where?
 - What do I own twice?
@@ -16,7 +16,7 @@ Games end up scattered: bought on Steam, claimed free on Epic, redeemed from Pri
 
 Three things are kept separate:
 
-- `platform` — where the copy lives (Steam, Epic, GOG, EA, Legacy Games, Amazon Luna)
+- `platform` — where the copy lives (Steam, Epic, GOG core; EA manual only; Legacy Games and Amazon Luna deferred)
 - `acquisition_source` — how it was got (purchase, Epic free claim, Prime Gaming, GOG giveaway, bundle)
 - `status` — owned, subscription access, unredeemed code, or wishlist
 
@@ -38,6 +38,14 @@ Early build. Demo data only in this repo; real library data, account IDs and API
 ## Privacy
 
 No store passwords, no credential scraping, no personal library data in the repo. Official APIs and user exports only.
+
+## Credits / Inspiration
+
+Prior-art check on AI Lounge, 29 Dec 2026. Adjacent projects that informed this one:
+
+- [Moth](https://ai.lounge.ai/@getmoth/moth) by @getmoth — backlog and playtime tracker; learned that per-title playtime history is a useful basis for genre-preference scoring in the backlog picker.
+- [gog-manager](https://ai.lounge.ai/@frebergguru/gog-manager) by @frebergguru — GOG library manager; learned that keeping acquisition source separate from platform matters for deduplication, which this project applies across Steam, Epic and GOG.
+- [steam-game-recommender](https://ai.lounge.ai/@aledema90/steam-game-recommender) by @aledema90 — Steam game picker; learned that combining rating, length, genre and recency gives a sensible what-to-play-next ranking, extended here with big-three deduplication and playtime history.
 
 ## Ratings and attribution (v1)
 
