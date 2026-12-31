@@ -55,6 +55,18 @@ If you enable a live metadata/rating source later, confirm its API terms, key re
 
 Composite rating is normalised to 0-100 and always shown with source names and source count. A single-source (low-confidence) rating is visible so it cannot silently outrank a broadly reviewed title.
 
+### RAWG enrichment CLI
+
+`ugl-enrich-rawg` fetches scores for canonical games from the [RAWG API](https://rawg.io/apidocs) and caches them locally (source + fetched_at), so Best Owned and the backlog picker rank on real ratings. Get a free key: register at https://rawg.io/apidocs, copy your API key, then export it — never commit it:
+
+```bash
+export RAWG_API_KEY=...           # free key from rawg.io/apidocs; env var only
+ugl-enrich-rawg --db data/private/library.db --limit 100
+ugl-enrich-rawg --db data/private/library.db --dry-run   # report matches, write nothing
+```
+
+Behaviour: fuzzy title matching with a confidence threshold (`--threshold`, default 0.85) — unmatched titles are listed in the report, never guessed; games already cached are skipped, so re-running resumes where the last run stopped; `--limit` caps fetches per run and `--delay` spaces requests for rate limits. RAWG Metacritic scores are cached as `rawg_metacritic`; where Metacritic is absent the RAWG user rating is normalised to 0-100 as `rawg_rating`, keeping provenance visible.
+
 ## Importer CLIs
 
 Install the package once (into your project virtual environment), then use the console scripts or `python -m`. Both forms are identical:

@@ -12,6 +12,7 @@ dependencies = []
 [project.scripts]
 ugl-import-csv = "ugl.import_csv:main"
 ugl-import-steam = "ugl.import_steam:main"
+ugl-enrich-rawg = "ugl.enrich_rawg:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]
