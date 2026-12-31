@@ -49,7 +49,7 @@ def import_csv(csv_path: str | Path, db_path: str | Path) -> dict:
         reader = csv.DictReader(f)
         for row in reader:
             counts["rows"] += 1
-            title = _s(row.get("title"))
+            title = _s(row.get("title")) or _s(row.get("game")) or _s(row.get("name"))
             if not title:
                 continue
             norm = normalize_title(title)

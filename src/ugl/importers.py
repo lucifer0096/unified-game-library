@@ -38,6 +38,15 @@ from .db import init_db
 from .import_csv import normalize_title, _f, _s
 
 
+def _title_of(row):
+    """Title column under any of the known export spellings."""
+    for key in ("title", "game", "name", "Game", "Title", "game_name"):
+        val = _s(row.get(key))
+        if val:
+            return val
+    return None
+
+
 def _date_fields(row, receipt: bool):
     """Return (iso_date_or_None, date_source, date_confidence, unparseable).
 
@@ -46,7 +55,10 @@ def _date_fields(row, receipt: bool):
     receipt/source semantics with confidence=unknown, and is flagged so the
     caller can count it in the import summary.
     """
-    raw = _s(row.get("acquired_date")) or _s(row.get("date")) or _s(row.get("order_date"))
+    raw = (
+        _s(row.get("acquired_date")) or _s(row.get("date")) or _s(row.get("order_date"))
+        or _s(row.get("purchase_date")) or _s(row.get("transaction_date")) or _s(row.get("license_date"))
+    )
     date = normalize_acquired_date(raw)
     source = "receipt" if receipt else "csv"
     if date:
@@ -95,7 +107,7 @@ def _import_simple(csv_path, db_path, *, platform, source, receipt=True, default
     bad_dates = 0
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            title = _s(row.get("title"))
+            title = _title_of(row)
             if not title:
                 continue
             status = (_s(row.get("status")) or default_status).lower()
@@ -104,11 +116,17 @@ def _import_simple(csv_path, db_path, *, platform, source, receipt=True, default
             date, ds, conf, bad_date = _date_fields(row, receipt=receipt)
             bad_dates += int(bad_date)
             copy_id = _upsert_game_copy(conn, title=title, platform=platform, status=status)
-            _add_acquisition(conn, copy_id=copy_id, source=source, date=date, date_source=ds, date_confidence=conf,
+            row_source = (_s(row.get("acquisition_source")) or "").lower() or source
+            _add_acquisition(conn, copy_id=copy_id, source=row_source, date=date, date_source=ds, date_confidence=conf,
                              price_paid=_f(row.get("price_paid")), currency=_s(row.get("currency")))
             n += 1
     conn.commit(); conn.close()
     return {"rows": n, "platform": platform, "unparseable_dates": bad_dates}
+
+
+def import_steam_licenses(csv_path, db_path):
+    """Steam licenses export (e.g. account licenses CSV with '17 May, 2024' dates)."""
+    return _import_simple(csv_path, db_path, platform="Steam", source="purchase", receipt=True)
 
 
 def import_epic_transactions(csv_path, db_path):
@@ -130,7 +148,7 @@ def import_legacy_games(csv_path, db_path):
     bad_dates = 0
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            title = _s(row.get("title"))
+            title = _title_of(row)
             if not title:
                 continue
             status = (_s(row.get("status")) or "owned").lower()
@@ -155,7 +173,7 @@ def import_luna_library(csv_path, db_path):
     bad_dates = 0
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            title = _s(row.get("title"))
+            title = _title_of(row)
             if not title:
                 continue
             entitlement = (_s(row.get("entitlement")) or "prime_included").lower()
@@ -181,7 +199,7 @@ def import_prime_gaming_claims(csv_path, db_path):
     bad_dates = 0
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            title = _s(row.get("title"))
+            title = _title_of(row)
             if not title:
                 continue
             redeemed_platform = _s(row.get("redeemed_platform")) or "Unknown"

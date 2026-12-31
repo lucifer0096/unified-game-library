@@ -67,6 +67,29 @@ ugl-enrich-rawg --db data/private/library.db --dry-run   # report matches, write
 
 Behaviour: fuzzy title matching with a confidence threshold (`--threshold`, default 0.85) — unmatched titles are listed in the report, never guessed; games already cached are skipped, so re-running resumes where the last run stopped; `--limit` caps fetches per run and `--delay` spaces requests for rate limits. RAWG Metacritic scores are cached as `rawg_metacritic`; where Metacritic is absent the RAWG user rating is normalised to 0-100 as `rawg_rating`, keeping provenance visible.
 
+## Private data handoff (real library)
+
+Real store exports are private and held outside git. Drop Muse's extracted CSVs into `data/private/` (gitignored) with these names:
+
+- `steam_licenses.csv` — Steam licenses export (dates like `17 May, 2024`)
+- `epic_purchases.csv` — Epic purchases (dates like `Dec 20, 2026`)
+- `gog_library.csv` — GOG library/orders (ISO dates; `acquisition_source` values such as `prime_gaming`/`luna`/`free` are honoured)
+
+Rebuild the private DB from scratch with one command (cross-store duplicates are kept as separate copies and only flagged in the summary):
+
+```bash
+ugl-rebuild-private            # imports every CSV in data/private/ into data/private/library.db
+# or: PYTHONPATH=src python -m ugl.rebuild_private
+```
+
+Then run the dashboard on the real data — it picks up `data/private/library.db` automatically (or set `UGL_DB_PATH`):
+
+```bash
+PYTHONPATH=src streamlit run app.py
+```
+
+Privacy: real CSVs, the DB, store usernames, SteamIDs and API keys must never be committed. `data/private/` and `*.db` are gitignored, and a test fails if any private path becomes git-tracked.
+
 ## Importer CLIs
 
 Install the package once (into your project virtual environment), then use the console scripts or `python -m`. Both forms are identical:

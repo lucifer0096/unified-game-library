@@ -13,6 +13,7 @@ dependencies = []
 ugl-import-csv = "ugl.import_csv:main"
 ugl-import-steam = "ugl.import_steam:main"
 ugl-enrich-rawg = "ugl.enrich_rawg:main"
+ugl-rebuild-private = "ugl.rebuild_private:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]
