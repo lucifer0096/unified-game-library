@@ -171,6 +171,44 @@ def _canonical_games(db_path) -> list[tuple[int, str]]:
     return [(int(r[0]), str(r[1])) for r in rows]
 
 
+def ensure_attempts_table(db_path) -> None:
+    """Negative cache: games already attempted with outcome unmatched/no_score.
+
+    Without this, resumable batches re-search the same first --limit
+    uncached games forever (unmatched games never enter ratings_cache, so
+    the window never advances). Attempts are recorded per outcome; use
+    --retry-failed to re-attempt them.
+    """
+    conn = sqlite3.connect(str(db_path))
+    conn.execute("""CREATE TABLE IF NOT EXISTS enrichment_attempts (
+        canonical_game_id INTEGER PRIMARY KEY,
+        outcome TEXT NOT NULL,
+        attempted_at TEXT NOT NULL
+    )""")
+    conn.commit(); conn.close()
+
+
+def _attempted_ids(db_path) -> set[int]:
+    ensure_attempts_table(db_path)
+    conn = sqlite3.connect(str(db_path))
+    try:
+        rows = conn.execute("SELECT canonical_game_id FROM enrichment_attempts").fetchall()
+    finally:
+        conn.close()
+    return {int(r[0]) for r in rows}
+
+
+def _record_attempt(db_path, game_id: int, outcome: str) -> None:
+    from datetime import datetime, timezone
+    ensure_attempts_table(db_path)
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        "INSERT OR REPLACE INTO enrichment_attempts (canonical_game_id, outcome, attempted_at) VALUES (?,?,?)",
+        (game_id, outcome, datetime.now(timezone.utc).replace(microsecond=0).isoformat()),
+    )
+    conn.commit(); conn.close()
+
+
 def _already_cached_ids(db_path) -> set[int]:
     ensure_ratings_table(db_path)
     conn = sqlite3.connect(str(db_path))
@@ -190,16 +228,19 @@ def enrich_ratings_steam(
     threshold: float = 0.85,
     delay: float = 0.3,
     min_reviews: int = 10,
+    retry_failed: bool = False,
 ) -> dict:
     """Fetch + cache Steam scores for canonical games missing one. No API key needed."""
     client = client or SteamStoreClient()
     games = _canonical_games(db_path)
     cached = _already_cached_ids(db_path)
+    attempted = set() if retry_failed else _attempted_ids(db_path)
     report = {
         "total_games": len(games),
         "already_cached": 0,
         "considered": 0,
         "enriched": 0,
+        "already_failed": 0,
         "dry_run": bool(dry_run),
         "unmatched": [],
         "no_score": [],
@@ -207,6 +248,9 @@ def enrich_ratings_steam(
     for game_id, title in games:
         if game_id in cached:
             report["already_cached"] += 1
+            continue
+        if game_id in attempted:
+            report["already_failed"] = report.get("already_failed", 0) + 1
             continue
         if limit is not None and report["considered"] >= limit:
             break
@@ -217,6 +261,8 @@ def enrich_ratings_steam(
         match = best_match(title, results, threshold=threshold)
         if match is None:
             report["unmatched"].append(title)
+            if not dry_run:
+                _record_attempt(db_path, game_id, "unmatched")
             continue
         result, confidence = match
         appid = int(result["id"])
@@ -240,6 +286,8 @@ def enrich_ratings_steam(
             scored = score_from_steam(details, summary, min_reviews=min_reviews, search_result=result)
         if scored is None:
             report["no_score"].append(title)
+            if not dry_run:
+                _record_attempt(db_path, game_id, "no_score")
             continue
         source, score = scored
         if not dry_run:
@@ -267,6 +315,7 @@ def main(argv=None) -> int:
     parser.add_argument("--threshold", type=float, default=0.85, help="title similarity threshold 0-1 (default 0.85)")
     parser.add_argument("--delay", type=float, default=0.3, help="seconds between API calls (default 0.3)")
     parser.add_argument("--min-reviews", type=int, default=10, help="minimum total reviews for review_pct scores (default 10)")
+    parser.add_argument("--retry-failed", action="store_true", help="re-attempt games previously recorded unmatched/no_score")
     args = parser.parse_args(argv)
     try:
         report = enrich_ratings_steam(
@@ -276,11 +325,12 @@ def main(argv=None) -> int:
             threshold=args.threshold,
             delay=args.delay,
             min_reviews=args.min_reviews,
+            retry_failed=args.retry_failed,
         )
     except RuntimeError as e:
         print(f"error: {e}")
         return 2
-    for key in ("total_games", "already_cached", "considered", "enriched"):
+    for key in ("total_games", "already_cached", "already_failed", "considered", "enriched"):
         print(f"{key}: {report[key]}")
     if report["dry_run"]:
         print("dry_run: true (nothing written)")

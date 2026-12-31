@@ -144,3 +144,20 @@ def test_page_fallback_used_when_appreviews_blocked(tmp_path):
     owned = {r["title"]: r for r in best_owned(db)}
     assert owned["Pixel Demo"]["rating"] == 81.0
     assert owned["Pixel Demo"]["rating_sources"] == ["steam_review_pct"]
+
+
+def test_failed_attempts_are_not_retried(tmp_path):
+    """Negative cache: unmatched/no_score games are skipped on later runs (window advances)."""
+    db = _setup(tmp_path)
+    client = _fake_client()
+    first = enrich_ratings_steam(db, client=client, delay=0)
+    calls_after_first = len(client.search_calls)
+    assert first["enriched"] > 0
+    # second run: everything either cached or recorded-failed -> no new searches
+    second = enrich_ratings_steam(db, client=client, delay=0)
+    assert len(client.search_calls) == calls_after_first
+    assert second["considered"] == 0
+    assert second["already_failed"] > 0
+    # --retry-failed re-attempts them
+    third = enrich_ratings_steam(db, client=client, delay=0, retry_failed=True)
+    assert third["considered"] == second["already_failed"]
