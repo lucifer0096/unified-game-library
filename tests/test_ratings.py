@@ -56,3 +56,25 @@ def test_rankings(tmp_path):
     assert any(r["title"] == "Space Demo" for r in gems)
     by_genre = best_by_genre(db, {"racing": ["Racing Demo"], "space": ["Space Demo"]})
     assert by_genre["racing"][0]["title"] == "Racing Demo"
+
+
+def test_best_free_claims_real_store_vocabulary(tmp_path):
+    """Real extracted exports use complimentary/amazon prime/free (gog) sources."""
+    import csv as _csv
+    csv_path = tmp_path / "real.csv"
+    with csv_path.open("w", newline="", encoding="utf-8") as f:
+        w = _csv.DictWriter(f, fieldnames=["title", "platform", "status", "acquisition_source",
+                                           "acquired_date", "price_paid", "currency", "playtime_hours"])
+        w.writeheader()
+        w.writerow({"title": "Complimentary Game", "platform": "Epic Games Store", "status": "owned",
+                    "acquisition_source": "complimentary", "acquired_date": "2026-01-01",
+                    "price_paid": "0", "currency": "USD", "playtime_hours": "0"})
+        w.writerow({"title": "Paid Game", "platform": "Steam", "status": "owned",
+                    "acquisition_source": "purchase", "acquired_date": "2026-01-01",
+                    "price_paid": "10", "currency": "USD", "playtime_hours": "0"})
+    db = tmp_path / "real.db"
+    import_csv(csv_path, db)
+    cache_rating(db, _gid(db, "Complimentary Game"), "metacritic", 90)
+    cache_rating(db, _gid(db, "Paid Game"), "metacritic", 95)
+    free_titles = [r["title"] for r in best_free_claims(db)]
+    assert free_titles == ["Complimentary Game"]

@@ -134,7 +134,8 @@ def best_unplayed(db_path, n=10):
 
 
 def best_free_claims(db_path, n=10):
-    free = {"prime_gaming", "epic_free_claim", "gog_giveaway"}
+    # demo vocabulary + real extracted-store vocabulary (see app.py)
+    free = {"prime_gaming", "epic_free_claim", "gog_giveaway", "complimentary", "amazon prime", "free (gog)", "amazon luna"}
     rows = [r for r in ranked_library(db_path) if r["status"] == "owned" and free & set(r["acquisition_sources"]) and r["rating"] is not None]
     return sorted(rows, key=_sort_key)[:n]
 

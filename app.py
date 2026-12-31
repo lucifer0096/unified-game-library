@@ -73,7 +73,11 @@ def main():
     total_hours = float(owned["playtime_hours"].fillna(0).sum())
     dup_titles = owned.groupby("title")["platform"].nunique()
     duplicates = int((dup_titles > 1).sum())
-    free_mask = owned["acquisition_source"].isin(["prime_gaming", "epic_free_claim", "gog_giveaway"])
+    # demo vocabulary (prime_gaming/epic_free_claim/gog_giveaway) plus the real
+    # extracted-store vocabulary (complimentary / amazon prime / free (gog) / amazon luna)
+    free_mask = owned["acquisition_source"].isin(
+        ["prime_gaming", "epic_free_claim", "gog_giveaway", "complimentary", "amazon prime", "free (gog)", "amazon luna"]
+    )
     # free-claim value unknown in demo (price paid 0); show count
     free_claims = int(owned[free_mask]["title"].nunique())
 
