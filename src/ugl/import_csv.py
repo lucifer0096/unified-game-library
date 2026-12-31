@@ -15,6 +15,7 @@ import csv
 import re
 from pathlib import Path
 
+from .dates import is_unparseable_date, normalize_acquired_date
 from .db import init_db
 
 
@@ -43,7 +44,7 @@ def _s(val):
 def import_csv(csv_path: str | Path, db_path: str | Path) -> dict:
     csv_path = Path(csv_path)
     conn = init_db(db_path)
-    counts = {"rows": 0, "canonical_games": 0, "copies": 0, "acquisitions": 0, "wishlist": 0}
+    counts = {"rows": 0, "canonical_games": 0, "copies": 0, "acquisitions": 0, "wishlist": 0, "unparseable_dates": 0}
     with csv_path.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
@@ -55,7 +56,10 @@ def import_csv(csv_path: str | Path, db_path: str | Path) -> dict:
             platform = _s(row.get("platform")) or "Unknown"
             status = (_s(row.get("status")) or "owned").lower()
             source = (_s(row.get("acquisition_source")) or "unknown").lower()
-            acquired_date = _s(row.get("acquired_date"))
+            raw_date = _s(row.get("acquired_date"))
+            acquired_date = normalize_acquired_date(raw_date)
+            if is_unparseable_date(raw_date):
+                counts["unparseable_dates"] += 1
             price_paid = _f(row.get("price_paid"))
             currency = _s(row.get("currency"))
             playtime_hours = _f(row.get("playtime_hours")) or 0.0

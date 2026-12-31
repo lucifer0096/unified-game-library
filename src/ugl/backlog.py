@@ -11,19 +11,23 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .dates import normalize_acquired_date
 from .ratings import ranked_library
 
 
 def _parse_date(d):
     if not d:
         return None
+    # Imports normalise to ISO, but DBs imported before that hold raw store
+    # formats ("17 May, 2024" / "Dec 20, 2026"); accept those too so recency
+    # scoring works on already-imported libraries. Unknown -> None (never guessed).
+    iso = normalize_acquired_date(d)
+    if iso is None:
+        return None
     try:
-        return datetime.fromisoformat(str(d)).replace(tzinfo=timezone.utc)
+        return datetime.strptime(iso, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     except Exception:
-        try:
-            return datetime.strptime(str(d)[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
-        except Exception:
-            return None
+        return None
 
 
 def _recency_score(date_str):

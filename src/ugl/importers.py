@@ -33,15 +33,27 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+from .dates import is_unparseable_date, normalize_acquired_date
 from .db import init_db
 from .import_csv import normalize_title, _f, _s
 
 
 def _date_fields(row, receipt: bool):
-    date = _s(row.get("acquired_date")) or _s(row.get("date")) or _s(row.get("order_date"))
+    """Return (iso_date_or_None, date_source, date_confidence, unparseable).
+
+    Known store formats are normalised to ISO YYYY-MM-DD at import time.
+    A present-but-unrecognised date stores NULL (never guessed), keeps the
+    receipt/source semantics with confidence=unknown, and is flagged so the
+    caller can count it in the import summary.
+    """
+    raw = _s(row.get("acquired_date")) or _s(row.get("date")) or _s(row.get("order_date"))
+    date = normalize_acquired_date(raw)
+    source = "receipt" if receipt else "csv"
     if date:
-        return date, ("receipt" if receipt else "csv"), "exact"
-    return None, "first_seen_snapshot", "unknown"
+        return date, source, "exact", False
+    if is_unparseable_date(raw):
+        return None, (source if receipt else "first_seen_snapshot"), "unknown", True
+    return None, "first_seen_snapshot", "unknown", False
 
 
 def _upsert_game_copy(conn, *, title, platform, status, playtime_hours=0.0, notes=None):
@@ -80,6 +92,7 @@ def _add_acquisition(conn, *, copy_id, source, date, date_source, date_confidenc
 def _import_simple(csv_path, db_path, *, platform, source, receipt=True, default_status="owned"):
     conn = init_db(db_path)
     n = 0
+    bad_dates = 0
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             title = _s(row.get("title"))
@@ -88,13 +101,14 @@ def _import_simple(csv_path, db_path, *, platform, source, receipt=True, default
             status = (_s(row.get("status")) or default_status).lower()
             if status not in {"owned", "subscription_access", "unredeemed_code", "wishlist"}:
                 status = default_status
-            date, ds, conf = _date_fields(row, receipt=receipt)
+            date, ds, conf, bad_date = _date_fields(row, receipt=receipt)
+            bad_dates += int(bad_date)
             copy_id = _upsert_game_copy(conn, title=title, platform=platform, status=status)
             _add_acquisition(conn, copy_id=copy_id, source=source, date=date, date_source=ds, date_confidence=conf,
                              price_paid=_f(row.get("price_paid")), currency=_s(row.get("currency")))
             n += 1
     conn.commit(); conn.close()
-    return {"rows": n, "platform": platform}
+    return {"rows": n, "platform": platform, "unparseable_dates": bad_dates}
 
 
 def import_epic_transactions(csv_path, db_path):
@@ -113,6 +127,7 @@ def import_legacy_games(csv_path, db_path):
     """Legacy Games library. status may be owned or unredeemed_code. Codes are never stored."""
     conn = init_db(db_path)
     n = 0
+    bad_dates = 0
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             title = _s(row.get("title"))
@@ -121,7 +136,8 @@ def import_legacy_games(csv_path, db_path):
             status = (_s(row.get("status")) or "owned").lower()
             if status != "unredeemed_code":
                 status = "owned"
-            date, ds, conf = _date_fields(row, receipt=False)
+            date, ds, conf, bad_date = _date_fields(row, receipt=False)
+            bad_dates += int(bad_date)
             copy_id = _upsert_game_copy(conn, title=title, platform="Legacy Games", status=status)
             # Never store code values.
             _add_acquisition(conn, copy_id=copy_id, source="prime_gaming" if _s(row.get("acquisition_source")) == "prime_gaming" else "purchase",
@@ -129,13 +145,14 @@ def import_legacy_games(csv_path, db_path):
                              price_paid=_f(row.get("price_paid")), currency=_s(row.get("currency")))
             n += 1
     conn.commit(); conn.close()
-    return {"rows": n, "platform": "Legacy Games"}
+    return {"rows": n, "platform": "Legacy Games", "unparseable_dates": bad_dates}
 
 
 def import_luna_library(csv_path, db_path):
     """Luna library. prime_included -> subscription_access; purchased -> owned."""
     conn = init_db(db_path)
     n = 0
+    bad_dates = 0
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             title = _s(row.get("title"))
@@ -146,13 +163,14 @@ def import_luna_library(csv_path, db_path):
                 status, source = "owned", "purchase"
             else:
                 status, source = "subscription_access", "prime_included"
-            date, ds, conf = _date_fields(row, receipt=False)
+            date, ds, conf, bad_date = _date_fields(row, receipt=False)
+            bad_dates += int(bad_date)
             copy_id = _upsert_game_copy(conn, title=title, platform="Amazon Luna", status=status)
             _add_acquisition(conn, copy_id=copy_id, source=source, date=date, date_source=ds, date_confidence=conf,
                              price_paid=_f(row.get("price_paid")), currency=_s(row.get("currency")))
             n += 1
     conn.commit(); conn.close()
-    return {"rows": n, "platform": "Amazon Luna"}
+    return {"rows": n, "platform": "Amazon Luna", "unparseable_dates": bad_dates}
 
 
 def import_prime_gaming_claims(csv_path, db_path):
@@ -160,6 +178,7 @@ def import_prime_gaming_claims(csv_path, db_path):
     Unredeemed codes become unredeemed_code (never owned). Code values are never stored."""
     conn = init_db(db_path)
     n = 0
+    bad_dates = 0
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             title = _s(row.get("title"))
@@ -168,10 +187,11 @@ def import_prime_gaming_claims(csv_path, db_path):
             redeemed_platform = _s(row.get("redeemed_platform")) or "Unknown"
             code_status = (_s(row.get("code_status")) or "redeemed").lower()
             status = "unredeemed_code" if code_status == "unredeemed" else "owned"
-            date, ds, conf = _date_fields(row, receipt=True)
+            date, ds, conf, bad_date = _date_fields(row, receipt=True)
+            bad_dates += int(bad_date)
             copy_id = _upsert_game_copy(conn, title=title, platform=redeemed_platform, status=status)
             _add_acquisition(conn, copy_id=copy_id, source="prime_gaming", date=date, date_source=ds, date_confidence=conf,
                              price_paid=0.0, currency=_s(row.get("currency")) or "USD")
             n += 1
     conn.commit(); conn.close()
-    return {"rows": n, "platform": "prime_gaming_claims"}
+    return {"rows": n, "platform": "prime_gaming_claims", "unparseable_dates": bad_dates}
