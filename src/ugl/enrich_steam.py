@@ -223,16 +223,21 @@ def enrich_ratings_steam(
         details = client.appdetails(appid)
         if delay:
             time.sleep(delay)
-        summary = client.appreviews_summary(appid)
-        if delay:
-            time.sleep(delay)
-        if summary is None:
-            page_summary_fn = getattr(client, "app_page_review_summary", None)
-            if page_summary_fn is not None:
-                summary = page_summary_fn(appid)
-                if delay:
-                    time.sleep(delay)
-        scored = score_from_steam(details, summary, min_reviews=min_reviews, search_result=result)
+        # Metacritic (appdetails/search) wins outright -- only spend the
+        # extra review-endpoint calls when there is no Metacritic score.
+        scored = score_from_steam(details, None, min_reviews=min_reviews, search_result=result)
+        summary = None
+        if scored is None:
+            summary = client.appreviews_summary(appid)
+            if delay:
+                time.sleep(delay)
+            if summary is None:
+                page_summary_fn = getattr(client, "app_page_review_summary", None)
+                if page_summary_fn is not None:
+                    summary = page_summary_fn(appid)
+                    if delay:
+                        time.sleep(delay)
+            scored = score_from_steam(details, summary, min_reviews=min_reviews, search_result=result)
         if scored is None:
             report["no_score"].append(title)
             continue
