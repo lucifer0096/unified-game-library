@@ -55,17 +55,18 @@ If you enable a live metadata/rating source later, confirm its API terms, key re
 
 Composite rating is normalised to 0-100 and always shown with source names and source count. A single-source (low-confidence) rating is visible so it cannot silently outrank a broadly reviewed title.
 
-### RAWG enrichment CLI
+### Steam enrichment CLI (no API key)
 
-`ugl-enrich-rawg` fetches scores for canonical games from the [RAWG API](https://rawg.io/apidocs) and caches them locally (source + fetched_at), so Best Owned and the backlog picker rank on real ratings. Get a free key: register at https://rawg.io/apidocs, copy your API key, then export it — never commit it:
+`ugl-enrich-steam` fetches scores for canonical games from the Steam public store endpoints (title search + appdetails Metacritic + appreviews review percentage — no API key required) and caches them locally (source + fetched_at), so Best Owned and the backlog picker rank on real ratings:
 
 ```bash
-export RAWG_API_KEY=...           # free key from rawg.io/apidocs; env var only
-ugl-enrich-rawg --db data/private/library.db --limit 100
-ugl-enrich-rawg --db data/private/library.db --dry-run   # report matches, write nothing
+ugl-enrich-steam --db data/private/library.db --limit 150
+ugl-enrich-steam --db data/private/library.db --dry-run   # report matches, write nothing
 ```
 
-Behaviour: fuzzy title matching with a confidence threshold (`--threshold`, default 0.85) — unmatched titles are listed in the report, never guessed; games already cached are skipped, so re-running resumes where the last run stopped; `--limit` caps fetches per run and `--delay` spaces requests for rate limits. RAWG Metacritic scores are cached as `rawg_metacritic`; where Metacritic is absent the RAWG user rating is normalised to 0-100 as `rawg_rating`, keeping provenance visible.
+Behaviour: fuzzy title matching with a confidence threshold (`--threshold`, default 0.85) — unmatched titles are listed in the report, never guessed; games already cached are skipped, so re-running resumes where the last run stopped; `--limit` caps fetches per run and `--delay` spaces requests for rate limits. Steam Metacritic scores are cached as `steam_metacritic`; where Metacritic is absent the positive-review percentage (minimum `--min-reviews` total reviews) is cached as `steam_review_pct`, keeping provenance visible. The `/appreviews` endpoint is best-effort (Steam sometimes bot-walls it with a redirect); when it doesn't respond, the percentage is read from the store page's own overall review summary instead.
+
+A RAWG variant (`ugl-enrich-rawg`, key via `RAWG_API_KEY` env var from https://rawg.io/apidocs — env var only, never commit it) is also implemented and shares the same cache; it can be used if RAWG login becomes available. The cache is source-agnostic (source + fetched_at), so sources can be combined later.
 
 ## Private data handoff (real library)
 
